@@ -1,0 +1,186 @@
+name: Windows Release (SignPath)
+
+# Manually started signed Windows release. SignPath asks an approver for each of the
+# two signing requests (app exe, then installer); the job waits for both approvals.
+# Setup: SIGNING.md, section "SignPath Foundation (Open Source)".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # SignPath reads the unsigned workflow artifacts from this run.
+  actions: read
+
+jobs:
+  windows-signpath:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    env:
+      SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'converter' }}
+      SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+      SIGNPATH_APP_CONFIG: ${{ vars.SIGNPATH_APP_CONFIG || 'app' }}
+      SIGNPATH_INSTALLER_CONFIG: ${{ vars.SIGNPATH_INSTALLER_CONFIG || 'installer' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Check SignPath configuration
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if (-not $env:SIGNPATH_API_TOKEN) {
+            throw 'SignPath ist nicht eingerichtet: Repository-Secret SIGNPATH_API_TOKEN fehlt (SIGNING.md).'
+          }
+          if (-not $env:SIGNPATH_ORGANIZATION_ID) {
+            throw 'SignPath ist nicht eingerichtet: Repository-Variable SIGNPATH_ORGANIZATION_ID fehlt (SIGNING.md).'
+          }
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(bun -e 'console.log((await Bun.file("src-tauri/tauri.conf.json").json()).version)')
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Converter ${version}"
+
+      - name: Check release version is unused (release signing only)
+        if: env.SIGNPATH_POLICY_SLUG != 'test-signing'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::Release v${VERSION} existiert bereits. Vor dem signierten Release die Version erhöhen (bun run package) und neu pushen."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build renderer and app binary (unsigned, no bundle)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun run build:renderer
+          bun x tauri build --no-bundle
+
+      - name: Prepare app exe for SignPath (set NSIS bundle marker)
+        run: bun scripts/signpath.mjs prepare-app stage/app
+
+      - name: Upload unsigned app exe
+        id: upload-app
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-app
+          path: stage/app
+          if-no-files-found: error
+
+      - name: Sign app exe with SignPath
+        id: sign-app
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ env.SIGNPATH_APP_CONFIG }}
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed/app
+
+      - name: Verify signed app exe before bundling
+        run: bun scripts/signpath.mjs verify-app signed/app/converter.exe
+
+      - name: Build NSIS installer around the signed app exe
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun scripts/signpath.mjs place-app signed/app
+          bun x tauri bundle --no-binary-patching --bundles nsis
+          bun scripts/signpath.mjs check-app signed/app
+          bun scripts/signpath.mjs stage-installer stage/installer
+
+      - name: Upload unsigned installer
+        id: upload-installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          path: stage/installer
+          if-no-files-found: error
+
+      - name: Sign installer with SignPath
+        id: sign-installer
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ env.SIGNPATH_INSTALLER_CONFIG }}
+          github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed/installer
+
+      - name: Verify signatures and stage signed release
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp signed/installer/converter-setup.exe "release/Converter-Setup-${VERSION}.exe"
+          bun scripts/signpath.mjs verify signed/app/converter.exe "release/Converter-Setup-${VERSION}.exe"
+          sha256sum "release/Converter-Setup-${VERSION}.exe"
+
+      - name: Upload signed build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-windows
+          path: |
+            release/Converter-Setup-*.exe
+            signed/app/converter.exe
+          if-no-files-found: error
+
+      - name: Create signed draft release (release signing only)
+        if: env.SIGNPATH_POLICY_SLUG != 'test-signing'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          installer="release/Converter-Setup-${VERSION}.exe"
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::Release v${VERSION} existiert bereits; es wird kein Asset überschrieben."
+            exit 1
+          fi
+          sha=$(sha256sum "$installer" | cut -d' ' -f1)
+          policy="Code signing policy: Free code signing provided by SignPath.io, certificate by SignPath Foundation. Details: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}#code-signing-policy"
+          description="Converter ist eine Windows-App, die Dateien lokal auf dem eigenen PC umwandelt - ohne Konto, Uploads und Telemetrie."
+          notes=$(printf '%s\n\nConverter %s\n\nSHA-256: `%s`\n\n%s\n' "$description" "$VERSION" "$sha" "$policy")
+          gh release create "v${VERSION}" "$installer" --draft --target "$GITHUB_SHA" --title "Converter ${VERSION}" --notes "$notes"

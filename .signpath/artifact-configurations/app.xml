@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the Converter app exe (slug: app).
+  Paste this file into the SignPath project's artifact configurations.
+  The workflow uploads the exe inside a workflow artifact zip (zip root: converter.exe)
+  and passes the version parameter from src-tauri/tauri.conf.json.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="converter.exe" product-name="Converter" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

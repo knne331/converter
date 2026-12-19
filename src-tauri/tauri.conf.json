@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Converter",
+  "version": "1.0.7",
+  "identifier": "de.converter.app",
+  "build": {
+    "frontendDist": "../out/renderer"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Converter",
+        "width": 1240,
+        "height": 900,
+        "minWidth": 780,
+        "minHeight": 640,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false,
+        "backgroundColor": "#F3F5F0",
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Converter",
+    "copyright": "© 2026 Converter",
+    "category": "Utility",
+    "shortDescription": "Dateien lokal und einfach umwandeln.",
+    "longDescription": "Converter wandelt Bilder, PDFs, Videos, Audio, Texte, Untertitel und Datendateien lokal auf deinem PC um, ohne Upload und ohne Anmeldung.",
+    "icon": [
+      "../build/icon.ico",
+      "../build/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "German"],
+        "displayLanguageSelector": false,
+        "installerIcon": "../build/icon.ico",
+        "uninstallerIcon": "../build/icon.ico"
+      }
+    }
+  }
+}

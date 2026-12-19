@@ -1,0 +1,21 @@
+# Abhängigkeiten und Build-Ausgaben
+node_modules/
+out/
+release/
+src-tauri/target/
+
+# SignPath-Zwischenordner
+stage/
+signed/
+
+# Lokale Umgebungsdateien
+.env*
+
+# Referenzordner (nicht Teil des Projekts, nicht veröffentlichen)
+mini-converter/
+
+# Lokale Werkzeuge und Protokolle
+.freebuff/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the Converter NSIS installer (slug: installer).
+  Paste this file into the SignPath project's artifact configurations.
+  The workflow stages the NSIS installer as converter-setup.exe inside a workflow
+  artifact zip (zip root: converter-setup.exe) and passes the version parameter.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="converter-setup.exe" product-name="Converter" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

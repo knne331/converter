@@ -1,0 +1,33 @@
+[package]
+name = "converter"
+version = "1.0.7"
+description = "Dateien lokal und einfach umwandeln."
+authors = ["Converter"]
+license = "GPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
+rfd = { version = "0.18", default-features = false }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff", "bmp", "avif", "rayon"] }
+tiff = "0.11"
+moxcms = "0.8"
+heifer = { version = "1.7.0", default-features = false, features = ["heic", "avif"] }
+hayro = "0.10.0"
+resvg = "0.51.0"
+flate2 = "1"
+base64 = "0.22"
+encoding_rs = "0.8"
+indexmap = "2"
+ryu = "1"
+quick-xml = "0.37"
+regex = "1"
+serde_yaml = "0.9"
+toml = { version = "1", features = ["preserve_order"] }

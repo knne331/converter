@@ -1,0 +1,23 @@
+# Glossary
+
+- **Converter** – the app; converts images/PDFs, audio, video, text/documents, subtitles and data files locally on Windows.
+- **Category (`visual`, `audio`, `video`, `text`, `subtitle`, `data`)** – the six workspace tabs. `visual` covers images and PDFs; `text` covers plain text and office/epub documents.
+- **Format key** – canonical lower-case extension after alias mapping (`jpeg` → `jpg`, `tif` → `tiff`, `heif` → `heic`, `apng` → `png`, `yml` → `yaml`, `oga` → `ogg`, `aif`/`aifc` → `aiff`, `m4b`/`m4r` → `m4a`, `adts` → `aac`, `snd` → `au`, `ndjson` → `jsonl`, `htm`/`xhtml` → `html`, `markdown` → `md`, `properties` → `ini`, `j2k`/`jpx`/`jpf`/`jpm` → `jp2`, `mts`/`m2t` → `m2ts`, `ogm` → `ogv`, `f4v` → `mp4`, `docm`/`dotx` → `docx`, `ott` → `odt`, `ssa` → `ass`).
+- **Output options** – allowed target formats for a category and input format; the input format itself is excluded. Animated GIF in the visual tab also offers the video targets.
+- **Settings** – clamped conversion options: `quality` 1–100 (default 100), `maxWidth` 64–12000 or null (default null = original size), `pdfScale` 1–4 (default 4), `bitrate` 64–320 kbit/s (default 320), `indent` 2 or 4.
+- **Quality preservation** – maximum defaults (100 % image quality, 320 kbit/s audio), no resizing unless requested, lossless WebP and opaque AVIF at 100 %, lossless PNG/TIFF/PDF, 16-bit preservation in PNG/TIFF/PDF, 288 dpi image PDFs, ICC preservation for JPG/PNG/WebP/TIFF and sRGB conversion for AVIF, stream copy of compatible audio/video codecs (including FLAC/Opus/VP9 and PCM into MP4), lossless ALAC/FLAC/PCM targets for lossless audio (including float PCM in MKA/AU and lossless fallback for PCM audio in videos), high-quality re-encode fallback keeping resolution/frame rate/pixel format (GIF keeps resolution and frame rate with 256 colors), audio above 48 kHz resampled only when an encoder rejects it, and lossy audio bitrate floors (at least 256 kbit/s, never below the source bitrate, more for surround).
+- **Stream copy** – audio or video stream is copied into the new container without re-encoding when the target supports the codec (for example FLAC → MKA, H.264/AAC MP4 → MKV). If the copy fails, the converter retries with a high-quality re-encode; lossless audio in videos stays lossless where the container allows it (float PCM, ALAC, FLAC or little-endian PCM).
+- **Job directory** – `%TEMP%\Converter\<request id>`; holds converter outputs until saved or cleaned up.
+- **Temp root** – `%TEMP%\Converter`; reset at start and exit. Only files inside it may be saved via IPC.
+- **Output file** – `{ name, path, size }` pointing to a file in the job directory.
+- **Progress event** – `convert:progress` with `{ id, progress, label? }` emitted by the backend.
+- **Describe result** – `{ files, foldersScanned, truncated }` returned by file pick and drag-drop path resolution.
+- **rust-anything bridge crate** – temporary napi-rs crate generated during the port for a pure TS unit (`rust/formats-rs`, `rust/data-rs`) with recorded cases and a `gate`; both crates and their build caches were removed after porting, and the live logic is maintained in `src-tauri/src/formats.rs`, `src-tauri/src/data.rs` and `src/shared/formats.ts`.
+- **Held-out cases** – fresh and perturbed inputs generated during `rust-anything gate` to check the port beyond recorded cases (historical; the bridge crates were removed).
+- **Job ID** – UI-generated UUID matching `^[a-zA-Z0-9_-]{4,80}$`.
+- **SMask** – PDF soft mask (alpha channel) attached to an image XObject.
+- **FFmpeg** – embedded `ffmpeg-static` 6.1.1 binary used for audio, video, GIF-to-video, exotic image inputs, additional image encoders, lossy/lossless WebP, opaque AVIF (libaom), MJPEG 4:4:4 JPEG and GIF (user-facing) conversions.
+- **Media info** – stream properties probed from FFmpeg's input description (`videoCodec`, `videoPixFmt`, `audioCodec`, `audioChannels`, `audioSampleRate`, `audioSampleFmt`, `audioBits`, `audioBitrateKbps`) used to decide stream copy, resampling and encoder settings.
+- **WebView2** – Microsoft Edge WebView2 runtime that renders the React UI inside Tauri.
+- **Installer** – `release/Converter-Setup-<Version>.exe`; NSIS setup that installs Converter per user to `%LOCALAPPDATA%\Converter` and registers an uninstaller. `release/` contains no portable exe.
+- **Mini Converter** – the Electron reference app in `mini-converter/`; its format catalog, conversion pipelines and German messages were ported to Converter and the reference folder stays read-only.
