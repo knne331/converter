@@ -2,7 +2,7 @@
   "name": "converter",
   "productName": "Converter",
   "version": "1.0.7",
-  "description": "Dateien lokal und einfach umwandeln.",
+  "description": "Convert files locally and easily.",
   "author": "Converter",
   "license": "GPL-3.0-or-later",
   "private": true,

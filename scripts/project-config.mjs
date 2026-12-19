@@ -49,7 +49,7 @@ export function assertConsistentVersion(state) {
     .filter(([, version]) => !version)
     .map(([label]) => label);
   if (missing.length > 0) {
-    throw new Error(`Version fehlt in: ${missing.join(', ')}.`);
+    throw new Error(`Version missing in: ${missing.join(', ')}.`);
   }
   const versions = new Set([
     state.packageVersion,
@@ -59,18 +59,18 @@ export function assertConsistentVersion(state) {
   ]);
   if (versions.size !== 1) {
     throw new Error(
-      `Versionen sind uneinheitlich: package.json ${state.packageVersion}, tauri.conf.json ${state.tauriVersion}, Cargo.toml ${state.cargoVersion}, Cargo.lock ${state.lockVersion}.`,
+      `Versions differ: package.json ${state.packageVersion}, tauri.conf.json ${state.tauriVersion}, Cargo.toml ${state.cargoVersion}, Cargo.lock ${state.lockVersion}.`,
     );
   }
   if (!semverPattern.test(state.packageVersion)) {
-    throw new Error(`Version ${state.packageVersion} hat nicht das Format Major.Minor.Patch.`);
+    throw new Error(`Version ${state.packageVersion} is not in Major.Minor.Patch format.`);
   }
   return state.packageVersion;
 }
 
 function replaceVersion(text, pattern, replacement, label, currentVersion) {
   if (!pattern.test(text)) {
-    throw new Error(`Version ${currentVersion} nicht in ${label} gefunden.`);
+    throw new Error(`Version ${currentVersion} not found in ${label}.`);
   }
   return text.replace(pattern, replacement);
 }

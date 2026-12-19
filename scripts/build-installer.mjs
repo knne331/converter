@@ -13,10 +13,10 @@ function run(label, args, env) {
     windowsHide: true,
   });
   if (result.error) {
-    throw new Error(`${label} konnte nicht gestartet werden: ${result.error.message}`);
+    throw new Error(`${label} could not be started: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    throw new Error(`${label} fehlgeschlagen (Exit-Code ${result.status ?? 'unbekannt'}).`);
+    throw new Error(`${label} failed (exit code ${result.status ?? 'unknown'}).`);
   }
 }
 
@@ -26,15 +26,15 @@ try {
   signing = resolveSigningConfig();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
-  console.error('Siehe SIGNING.md für die nötigen Umgebungsvariablen.');
+  console.error('See SIGNING.md for the required environment variables.');
   process.exit(1);
 }
 if (!signing && isSigningRequired()) {
   console.error(
-    'Eine Signatur ist erforderlich (CONVERTER_SIGNER_NAME oder CONVERTER_REQUIRE_SIGNING=1), aber keine Signierung ist konfiguriert.',
+    'Signing is required (CONVERTER_SIGNER_NAME or CONVERTER_REQUIRE_SIGNING=1), but no signing configuration is set.',
   );
   console.error(
-    'Setze CONVERTER_SIGN_COMMAND oder die AZURE_ARTIFACT_SIGNING_*-Variablen; siehe SIGNING.md.',
+    'Set CONVERTER_SIGN_COMMAND or the AZURE_ARTIFACT_SIGNING_* variables; see SIGNING.md.',
   );
   process.exit(1);
 }
@@ -60,15 +60,15 @@ try {
     childEnv.CONVERTER_SIGN_TOOL = JSON.stringify(signing.command);
     childEnv.CONVERTER_SIGN_MAIN_EXE = conf.builtExe;
     rmSync(conf.hashManifest, { force: true });
-    console.log(`Code-Signierung aktiv (${signing.provider}): ${signing.command.cmd}`);
+    console.log(`Code signing enabled (${signing.provider}): ${signing.command.cmd}`);
   } else {
-    console.log('Hinweis: Keine Code-Signierung konfiguriert; der Build bleibt unsigniert.');
+    console.log('Note: no code signing configured; this build will stay unsigned.');
   }
 
-  run('Renderer-Build', [process.execPath, 'run', 'build:renderer'], childEnv);
+  run('Renderer build', [process.execPath, 'run', 'build:renderer'], childEnv);
   const tauriArgs = [process.execPath, 'x', 'tauri', 'build'];
   if (overlayPath) tauriArgs.push('--config', overlayPath);
-  run('Tauri-Build', tauriArgs, childEnv);
+  run('Tauri build', tauriArgs, childEnv);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

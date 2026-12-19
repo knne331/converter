@@ -11,12 +11,12 @@ import { parseSignCommand, requireValidSignature } from './signing.mjs';
 // before Tauri restores the unsigned build output.
 const targetArg = process.argv[2];
 if (!targetArg) {
-  console.error('sign-command: Pfad der zu signierenden Datei fehlt.');
+  console.error('sign-command: missing path of the file to sign.');
   process.exit(1);
 }
 const targetPath = resolve(targetArg);
 if (!existsSync(targetPath)) {
-  console.error(`sign-command: Datei nicht gefunden: ${targetPath}`);
+  console.error(`sign-command: file not found: ${targetPath}`);
   process.exit(1);
 }
 
@@ -32,13 +32,13 @@ const args = tool.args.map((arg) => (arg === '%1' ? targetPath : arg));
 const result = spawnSync(tool.cmd, args, { stdio: 'inherit', windowsHide: true });
 if (result.error) {
   console.error(
-    `Signierwerkzeug konnte nicht gestartet werden (${tool.cmd}): ${result.error.message}`,
+    `Signing tool could not be started (${tool.cmd}): ${result.error.message}`,
   );
   process.exit(1);
 }
 if (result.status !== 0) {
   console.error(
-    `Signierung fehlgeschlagen für ${basename(targetPath)} (Exit-Code ${result.status ?? 'unbekannt'}).`,
+    `Signing failed for ${basename(targetPath)} (exit code ${result.status ?? 'unknown'}).`,
   );
   process.exit(result.status ?? 1);
 }
@@ -51,10 +51,10 @@ try {
     const hash = createHash('sha256').update(readFileSync(targetPath)).digest('hex');
     writeFileSync(conf.hashManifest, `${hash}  ${conf.binaryName}.exe\n`);
   }
-  console.log(`Signiert: ${basename(targetPath)} (${signature.signer})`);
+  console.log(`Signed: ${basename(targetPath)} (${signature.signer})`);
 } catch (error) {
   console.error(
-    `Signaturprüfung nach dem Signieren fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`,
+    `Signature check after signing failed: ${error instanceof Error ? error.message : String(error)}`,
   );
   process.exit(1);
 }

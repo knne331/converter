@@ -45,10 +45,10 @@ jobs:
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
         run: |
           if (-not $env:SIGNPATH_API_TOKEN) {
-            throw 'SignPath ist nicht eingerichtet: Repository-Secret SIGNPATH_API_TOKEN fehlt (SIGNING.md).'
+            throw 'SignPath is not configured: repository secret SIGNPATH_API_TOKEN is missing (SIGNING.md).'
           }
           if (-not $env:SIGNPATH_ORGANIZATION_ID) {
-            throw 'SignPath ist nicht eingerichtet: Repository-Variable SIGNPATH_ORGANIZATION_ID fehlt (SIGNING.md).'
+            throw 'SignPath is not configured: repository variable SIGNPATH_ORGANIZATION_ID is missing (SIGNING.md).'
           }
 
       - name: Read version
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
-            echo "::error::Release v${VERSION} existiert bereits. Vor dem signierten Release die Version erhöhen (bun run package) und neu pushen."
+            echo "::error::Release v${VERSION} already exists. Bump the version (bun run package) and push before creating a signed release."
             exit 1
           fi
 
@@ -176,11 +176,12 @@ jobs:
           set -euo pipefail
           installer="release/Converter-Setup-${VERSION}.exe"
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
-            echo "::error::Release v${VERSION} existiert bereits; es wird kein Asset überschrieben."
+            echo "::error::Release v${VERSION} already exists; no asset is overwritten."
             exit 1
           fi
           sha=$(sha256sum "$installer" | cut -d' ' -f1)
-          policy="Code signing policy: Free code signing provided by SignPath.io, certificate by SignPath Foundation. Details: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}#code-signing-policy"
-          description="Converter ist eine Windows-App, die Dateien lokal auf dem eigenen PC umwandelt - ohne Konto, Uploads und Telemetrie."
+          owner="${GITHUB_REPOSITORY%%/*}"
+          policy="Code signing policy: Free code signing provided by SignPath.io, certificate by SignPath Foundation. Authors, committers, reviewers and approvers: @${owner}. Privacy: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Details: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}#code-signing-policy"
+          description="Converter is a free, open-source Windows app that converts files locally - no ads, no paid content, no account, no uploads, no telemetry. Written in Rust for the best possible performance."
           notes=$(printf '%s\n\nConverter %s\n\nSHA-256: `%s`\n\n%s\n' "$description" "$VERSION" "$sha" "$policy")
           gh release create "v${VERSION}" "$installer" --draft --target "$GITHUB_SHA" --title "Converter ${VERSION}" --notes "$notes"

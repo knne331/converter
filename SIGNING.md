@@ -1,20 +1,20 @@
-# Windows-Signierung für Converter
+# Windows code signing for Converter
 
-Converter baut ohne Zugangsdaten weiterhin unsigniert. Sobald eine Signierung konfiguriert ist, signiert `bun run package` automatisch die App-EXE, die NSIS-Plugins, den Installer und den Deinstaller. Jede Signatur wird direkt danach mit `Get-AuthenticodeSignature` geprüft (`Status: Valid`). `scripts/sign-command.mjs` schreibt dabei den SHA-256-Hash der signierten App-EXE, weil Tauri die unsignierte Build-Ausgabe danach wiederherstellt. `scripts/copy-release.mjs` prüft die Installer-Signatur und bewahrt dieses Hash-Manifest; `scripts/install-release.mjs` prüft Installer, installierte App und Deinstallationsprogramm erneut und vergleicht den SHA-256-Hash der signierten App.
+Without signing credentials, Converter still builds unsigned. Once signing is configured, `bun run package` signs the app exe, the NSIS plugins, the installer, and the uninstaller automatically. Every signature is checked immediately afterwards with `Get-AuthenticodeSignature` (`Status: Valid`). `scripts/sign-command.mjs` records the SHA-256 hash of the signed app exe because Tauri restores the unsigned build output afterwards. `scripts/copy-release.mjs` checks the installer signature and keeps that hash manifest; `scripts/install-release.mjs` checks the installer, the installed app, and the uninstaller again and compares the SHA-256 hash of the signed app.
 
-Die Zugangsdaten werden nie im Repository gespeichert. Sie kommen aus Umgebungsvariablen oder CI-Secrets.
+Credentials are never stored in the repository. They come from environment variables or CI secrets.
 
 ## Azure Artifact Signing
 
-Voraussetzungen: Artifact-Signing-Konto, bestandene Identitätsprüfung, Zertifikatsprofil und ein Azure-Login oder ein App-Eintrag in Microsoft Entra. Für Firmen in der EU ist der Weg über eine Organisationsprüfung möglich; Einzelpersonen sind auf USA/Kanada begrenzt.
+Prerequisites: an Artifact Signing account, a passed identity check, a certificate profile, and an Azure login or an app registration in Microsoft Entra. For companies in the EU, an organization verification path is available; individuals are limited to the USA and Canada.
 
 ```bash
 export AZURE_ARTIFACT_SIGNING_ENDPOINT="https://<region>.codesigning.azure.net"
-export AZURE_ARTIFACT_SIGNING_ACCOUNT="<konto>"
-export AZURE_ARTIFACT_SIGNING_PROFILE="<profil>"
-# Optional, Standard ist artifact-signing-cli im PATH:
-export AZURE_ARTIFACT_SIGNING_CLI="/pfad/zu/artifact-signing-cli"
-# Authentifizierung, falls kein az-Login vorhanden ist:
+export AZURE_ARTIFACT_SIGNING_ACCOUNT="<account>"
+export AZURE_ARTIFACT_SIGNING_PROFILE="<profile>"
+# Optional; defaults to artifact-signing-cli on PATH:
+export AZURE_ARTIFACT_SIGNING_CLI="/path/to/artifact-signing-cli"
+# Authentication if no Azure CLI login is available:
 export AZURE_CLIENT_ID="..."
 export AZURE_TENANT_ID="..."
 export AZURE_CLIENT_SECRET="..."
@@ -22,63 +22,63 @@ export AZURE_CLIENT_SECRET="..."
 bun run package
 ```
 
-Das Werkzeug `artifact-signing-cli` wird mit `cargo install artifact-signing-cli` installiert. Es signiert mit dem übergebenen Zertifikatsprofil; der Produktname `Converter` wird als Beschreibung mitgegeben.
+Install the tool with `cargo install artifact-signing-cli`. It signs with the given certificate profile; the product name `Converter` is passed as the description.
 
-## Anderer Anbieter oder Zertifikat im Windows-Speicher
+## Other provider or certificate in the Windows certificate store
 
-Mit `CONVERTER_SIGN_COMMAND` lässt sich jedes Signierwerkzeug verwenden. Der Befehl braucht den Platzhalter `%1` für die zu signierende Datei. Ein einfacher Befehl wird an Leerzeichen getrennt (wie bei Tauri). Pfade oder Argumente mit Leerzeichen müssen als JSON-Objekt angegeben werden:
+`CONVERTER_SIGN_COMMAND` lets you use any signing tool. The command needs the placeholder `%1` for the file to sign. A simple command is split on spaces (as with Tauri). Paths or arguments with spaces must be given as a JSON object:
 
 ```bash
-# Beispiel: signtool mit Zertifikat aus dem Windows-Zertifikatsspeicher
+# Example: signtool with a certificate from the Windows certificate store
 export CONVERTER_SIGN_COMMAND='{"cmd":"C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe","args":["sign","/fd","sha256","/sha1","<THUMBPRINT>","/tr","http://timestamp.digicert.com","/td","sha256","%1"]}'
 
-# Oder als einfacher Befehl, wenn das Werkzeug im PATH liegt:
-# export CONVERTER_SIGN_COMMAND="artifact-signing-cli -e https://<region>.codesigning.azure.net -a <konto> -c <profil> -d Converter %1"
+# Or a simple command when the tool is on PATH:
+# export CONVERTER_SIGN_COMMAND="artifact-signing-cli -e https://<region>.codesigning.azure.net -a <account> -c <profile> -d Converter %1"
 
 bun run package
 ```
 
-Ein Hardware-Token oder ein Cloud-HSM des Zertifikatanbieters muss im Windows-Zertifikatsspeicher bzw. über dessen Signierwerkzeug erreichbar sein. Signatur und Zeitstempel müssen gültig sein; fehlt der Zeitstempel, bleibt die Signatur nur bis zum Ablauf des Zertifikats gültig.
+A hardware token or the certificate provider's cloud HSM must be reachable through the Windows certificate store or its signing tool. The signature and timestamp must be valid; without a timestamp, the signature is valid only until the certificate expires.
 
-## Optionale Prüfungen
+## Optional checks
 
-- `CONVERTER_SIGNER_NAME="<Text>"`: Jede Signatur muss diesen Text im Herausgebernamen enthalten (Groß-/Kleinschreibung egal). Beispiel: `SignPath Foundation` oder der Firmenname aus dem Zertifikat. Das Setzen dieser Variable verlangt automatisch eine Signatur; unsignierte Builds, Installer und Dateien werden abgelehnt.
-- `CONVERTER_REQUIRE_SIGNING=1`: Build und Installation brechen ab, wenn eine Datei unsigniert ist. Für öffentliche Release-Builds empfohlen.
+- `CONVERTER_SIGNER_NAME="<text>"`: every signature must contain this text in the publisher name (case-insensitive). Example: `SignPath Foundation` or the company name from the certificate. Setting this variable also requires a signature; unsigned builds, installers, and files are rejected.
+- `CONVERTER_REQUIRE_SIGNING=1`: build and installation fail if any file is unsigned. Recommended for public release builds.
 
-## SignPath Foundation (Open Source)
+## SignPath Foundation (open source)
 
-SignPath Foundation signiert Open-Source-Projekte kostenlos, aber nur über GitHub Actions in einem öffentlichen Repository. Windows zeigt dann `SignPath Foundation` als Herausgeber, nicht `Converter`. Die Signierung läuft über den CI-Workflow, nicht über den lokalen `signCommand`-Weg; der lokale Paketweg bleibt bis zur SignPath-Freigabe unsigniert.
+SignPath Foundation signs open-source projects for free, but only through GitHub Actions in a public repository. Windows then shows `SignPath Foundation` as the publisher, not `Converter`. Signing runs through the CI workflow, not through the local `signCommand` path; the local packaging path stays unsigned until SignPath approval.
 
-Vorbereitet:
+Prepared in this repository:
 
-- `LICENSE` (GPL-3.0) und `README.md` mit dem Abschnitt **Code signing policy** (Pflichttext, Rollen, Privacy-Satz inkl. FFmpeg und WebView2-Bootstrapper).
-- `.github/workflows/windows-signpath.yml`: manuell startbarer Workflow auf `windows-latest`. Er baut die App mit `tauri build --no-bundle`, setzt vor der Signatur den NSIS-Bundle-Marker (`scripts/signpath.mjs prepare-app`), lässt die App-EXE von SignPath signieren, prüft die App-Signatur sofort (`verify-app`), baut mit `tauri bundle --no-binary-patching --bundles nsis` den Installer um die signierte EXE, lässt den Installer signieren, prüft beide Signaturen (`verify`) und legt bei `release-signing` einen neuen Draft-Release an.
-- `.signpath/artifact-configurations/app.xml` und `installer.xml`: Artefaktkonfigurationen mit Metadatenprüfung (`product-name=Converter`, `product-version=${version}`).
+- `LICENSE` (GPL-3.0) and `README.md` with the **Code signing policy** section (required text, roles, privacy statement including FFmpeg and the WebView2 bootstrapper).
+- `.github/workflows/windows-signpath.yml`: a manually started workflow on `windows-latest`. It builds the app with `tauri build --no-bundle`, sets the NSIS bundle marker before signing (`scripts/signpath.mjs prepare-app`), lets SignPath sign the app exe, verifies the app immediately (`verify-app`), builds the installer around the signed exe with `tauri bundle --no-binary-patching --bundles nsis`, lets SignPath sign the installer, verifies both files (`verify`), and creates a new draft release for `release-signing`.
+- `.signpath/artifact-configurations/app.xml` and `installer.xml`: artifact configurations with metadata checks (`product-name=Converter`, `product-version=${version}`).
 
-Der Workflow stellt zwei Signaturanfragen (App-EXE, dann Installer); jede wartet bis zu 2 Stunden auf eine manuelle Freigabe in SignPath. Der Deinstaller, den der NSIS-Installer erst bei der Installation erzeugt, bleibt bei diesem Weg unsigniert, weil SignPath ihn nicht nachträglich signieren kann. App-EXE und Installer sind signiert.
+The workflow makes two signing requests (app exe, then installer); each waits up to 2 hours for manual approval in SignPath. The uninstaller that the NSIS installer creates at install time stays unsigned on this path because SignPath cannot sign it afterwards. The app exe and installer are signed.
 
-Bei `SIGNPATH_POLICY_SLUG=test-signing` wird **kein** GitHub-Release angelegt oder geändert; die test-signierten Dateien bleiben nur als Workflow-Artefakt `signed-windows` verfügbar. Bei `release-signing` prüft der Workflow vor dem Build, dass der Release-Tag `v<version>` noch nicht existiert (sonst bricht er ab, damit kein bestehender Release überschrieben wird).
+With `SIGNPATH_POLICY_SLUG=test-signing`, the workflow creates or changes **no** GitHub release; the test-signed files are available only as the `signed-windows` workflow artifact. With `release-signing`, the workflow checks before the build that the release tag `v<version>` does not exist yet (otherwise it stops so an existing release is never overwritten).
 
-### Was du selbst tun musst
+### What you need to do
 
-1. **GitHub vorbereiten:** Zwei-Faktor-Authentifizierung aktivieren, ein öffentliches Repository anlegen und den Projektstand pushen. `.gitignore` hält `mini-converter/`, `node_modules/`, `out/`, `release/` und `src-tauri/target/` aus dem Repository. Das Handle `@knne331` in `README.md` bei Bedarf an das Repo-Konto anpassen.
-2. **Öffentliche Erstveröffentlichung:** Ein Release `v<version>` (z. B. `v1.0.7`) mit dem vorhandenen Installer und Release-Hinweisen anlegen; die Hinweise müssen Kurzbeschreibung und Code signing policy nennen (Pflichttext und Link zum README-Abschnitt). Nach der SignPath-Freigabe für den signierten Release eine neue Version verwenden, weil der Workflow `v<version>` nicht überschreibt: `bun run package` erhöht z. B. 1.0.7 → 1.0.8, danach die vier Versionsdateien committen und pushen.
-3. **Bewerbung:** Auf <https://signpath.org/apply> mit der Repository-URL bewerben. SignPath prüft das Projekt und richtet Organisation und Projekt ein.
-4. **In SignPath einrichten:**
-   - GitHub.com als Trusted Build System hinzufügen/verbinden; falls verlangt, die SignPath-GitHub-App auf dem Repository installieren.
-   - Artifact Configuration mit Slug `app` anlegen und `.signpath/artifact-configurations/app.xml` einfügen; ebenso Slug `installer` mit `installer.xml`.
-   - CI-Benutzer mit Rolle Submitter für die Signing-Policy anlegen und einen API-Token erzeugen. Zuerst die Policy `test-signing` (Testzertifikat) verwenden, danach `release-signing` (Foundation-Zertifikat, wird nach bestandener Testsignierung freigeschaltet).
-5. **GitHub-Secrets und -Variablen** unter Settings → Secrets and variables → Actions anlegen:
-   - Secret `SIGNPATH_API_TOKEN`: API-Token des CI-Benutzers.
-   - Variable `SIGNPATH_ORGANIZATION_ID`: Organisations-ID aus SignPath (GUID).
-   - Optional: `SIGNPATH_PROJECT_SLUG` (Standard `converter`), `SIGNPATH_POLICY_SLUG` (Standard `release-signing`; für den ersten Test `test-signing`), `SIGNPATH_APP_CONFIG` (Standard `app`), `SIGNPATH_INSTALLER_CONFIG` (Standard `installer`).
-6. **Testlauf:** `SIGNPATH_POLICY_SLUG` auf `test-signing` setzen und Actions → Windows Release (SignPath) → Run workflow starten; beide Signaturanfragen in SignPath freigeben. Bei `test-signing` prüft `scripts/signpath.mjs` nur, dass signiert wurde; Windows vertraut dem Testzertifikat noch nicht, und es entsteht kein GitHub-Release. Das Workflow-Artefakt `signed-windows` dient nur zur Kontrolle. Melde SignPath, dass die Testsignierung geklappt hat.
-7. **Signierter Release:** `SIGNPATH_POLICY_SLUG` auf `release-signing` setzen, bei Bedarf die Version erhöhen (Schritt 2), den Workflow starten und beide Signaturanfragen freigeben. Der Workflow prüft App-EXE und Installer und legt einen Draft-Release `v<version>` mit Kurzbeschreibung, SHA-256 und Code-signing-policy-Link an. Draft prüfen und veröffentlichen.
+1. **GitHub:** enable two-factor authentication (required by SignPath) and keep the public repository at <https://github.com/knne331/converter> up to date. `.gitignore` keeps `mini-converter/`, `node_modules/`, `out/`, `release/`, `stage/`, `signed/`, `.env*`, and `src-tauri/target/` out of the repository.
+2. **Initial public release:** publish release `v<version>` (this repository uses `v1.0.7`) with the installer and release notes that include the feature description and Code signing policy. After SignPath approval for a signed release, use a new version because the workflow never overwrites an existing tag: `bun run package` bumps, for example, 1.0.7 to 1.0.8; commit and push the four version files.
+3. **Application:** apply at <https://signpath.org/apply> with the repository URL. SignPath reviews the project and creates the organization and project.
+4. **Set up SignPath:**
+   - Add/connect GitHub.com as a trusted build system; install the SignPath GitHub App on the repository if requested.
+   - Create an artifact configuration with slug `app` and paste `.signpath/artifact-configurations/app.xml`; create slug `installer` with `installer.xml`.
+   - Create a CI user with the Submitter role for the signing policy and generate an API token. Use the `test-signing` policy first (test certificate), then `release-signing` (Foundation certificate, enabled after successful test signing).
+5. **GitHub secrets and variables** under Settings → Secrets and variables → Actions:
+   - Secret `SIGNPATH_API_TOKEN`: API token of the CI user.
+   - Variable `SIGNPATH_ORGANIZATION_ID`: organization ID from SignPath (GUID).
+   - Optional: `SIGNPATH_PROJECT_SLUG` (default `converter`), `SIGNPATH_POLICY_SLUG` (default `release-signing`; use `test-signing` for the first test), `SIGNPATH_APP_CONFIG` (default `app`), `SIGNPATH_INSTALLER_CONFIG` (default `installer`).
+6. **Test run:** set `SIGNPATH_POLICY_SLUG` to `test-signing` and start Actions → Windows Release (SignPath) → Run workflow; approve both signing requests in SignPath. With `test-signing`, `scripts/signpath.mjs` only checks that signing happened; Windows does not trust the test certificate yet, and no GitHub release is created. The `signed-windows` workflow artifact is for inspection only. Tell SignPath that test signing worked.
+7. **Signed release:** set `SIGNPATH_POLICY_SLUG` to `release-signing`, bump the version if needed (step 2), run the workflow, and approve both signing requests. The workflow checks the app exe and installer and creates a draft release `v<version>` with a short description, SHA-256, and a Code signing policy link. Review the draft and publish it.
 
-Wenn eine Anfrage nicht innerhalb von 2 Stunden freigegeben wird, bricht der Job ab und kann mit Run workflow erneut gestartet werden. Der Workflow startet nur manuell; für Releases bei Tags kann später `on.push.tags: ['v*']` ergänzt werden.
+If a request is not approved within 2 hours, the job fails and can be restarted with Run workflow. The workflow starts manually only; add `on.push.tags: ['v*']` later if releases should run on tags.
 
-## Grenzen
+## Limits
 
-- Eine Signatur beseitigt die SmartScreen-Warnung nicht sofort. Windows baut Vertrauen über mehrere Versionen mit derselben Signatur auf. EV-Zertifikate haben seit 2024 keinen sofortigen Vorteil mehr.
-- Selbstsignierte Zertifikate sind nur für lokale Tests geeignet und dürfen nicht veröffentlicht werden.
-- Tauri ruft den Signierbefehl mehrfach pro Build auf (App-EXE, NSIS-Plugins, Installer, Deinstaller). Cloud-Dienste mit Signaturkontingent müssen das berücksichtigen.
+- A signature does not remove the SmartScreen warning immediately. Windows builds reputation over several versions signed with the same certificate. EV certificates have no immediate advantage since 2024.
+- Self-signed certificates are only suitable for local tests and must never be published.
+- Tauri calls the sign command several times per build (app exe, NSIS plugins, installer, uninstaller). Cloud services with signing quotas must account for this.

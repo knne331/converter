@@ -13,10 +13,10 @@ function run(label, args) {
     windowsHide: true,
   });
   if (result.error) {
-    throw new Error(`${label} konnte nicht gestartet werden: ${result.error.message}`);
+    throw new Error(`${label} could not be started: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    const error = new Error(`${label} fehlgeschlagen (Exit-Code ${result.status ?? 'unbekannt'}).`);
+    const error = new Error(`${label} failed (exit code ${result.status ?? 'unknown'}).`);
     error.exitCode = result.status ?? 1;
     throw error;
   }
@@ -31,13 +31,13 @@ try {
   previousVersion = bumped.previous;
   console.log(`Version ${bumped.previous} → ${bumped.next}`);
 
-  run('Installer-Build', [process.execPath, 'run', 'build:installer:raw']);
-  run('Release-Kopie', [process.execPath, 'scripts/copy-release.mjs']);
+  run('Installer build', [process.execPath, 'run', 'build:installer:raw']);
+  run('Release copy', [process.execPath, 'scripts/copy-release.mjs']);
   run('Installation', [process.execPath, 'scripts/install-release.mjs']);
 } catch (error) {
   if (snapshot) {
     restoreVersionFiles(snapshot);
-    if (previousVersion) console.error(`Version bleibt ${previousVersion}.`);
+    if (previousVersion) console.error(`Version remains ${previousVersion}.`);
   }
   console.error(error instanceof Error ? error.message : String(error));
   const exitCode =

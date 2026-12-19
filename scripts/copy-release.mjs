@@ -21,7 +21,7 @@ const installers = existsSync(conf.bundleDir)
   : [];
 if (installers.length === 0) {
   console.error(
-    `Kein NSIS-Installer für ${conf.productName} ${conf.version} gefunden. Zuerst "bun run package" ausführen.`,
+    `No NSIS installer found for ${conf.productName} ${conf.version}. Run "bun run package" first.`,
   );
   process.exit(1);
 }
@@ -31,7 +31,7 @@ const target = join(conf.releaseDir, fileName);
 
 let installerSignature;
 try {
-  installerSignature = checkSignature(source, 'NSIS-Installer');
+  installerSignature = checkSignature(source, 'NSIS installer');
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
@@ -41,15 +41,15 @@ if (installerSignature) {
   // signed, because Tauri restores the unsigned app exe after bundling.
   if (!existsSync(conf.hashManifest)) {
     console.error(
-      'Signierter Installer gefunden, aber das Hash-Manifest der signierten App fehlt. Wurde der Build über scripts/build-installer.mjs gebaut?',
+      'Signed installer found, but the signed app hash manifest is missing. Was the build made through scripts/build-installer.mjs?',
     );
     process.exit(1);
   }
-  console.log(`Signierter Installer (${installerSignature.signer}).`);
+  console.log(`Signed installer (${installerSignature.signer}).`);
 } else {
-  console.log('Hinweis: Der Installer ist nicht signiert.');
+  console.log('Note: the installer is not signed.');
   if (!existsSync(conf.builtExe)) {
-    console.error(`Gebaute App nicht gefunden: ${conf.builtExe}`);
+    console.error(`Built app not found: ${conf.builtExe}`);
     process.exit(1);
   }
   // Record the hash of the built exe before it is removed from the target folder,

@@ -9,7 +9,7 @@ const AZURE_SIGNING_VARS = [
 
 export function parseSignCommand(value) {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error('CONVERTER_SIGN_COMMAND ist leer.');
+    throw new Error('CONVERTER_SIGN_COMMAND is empty.');
   }
   const trimmed = value.trim();
   if (trimmed.startsWith('{')) {
@@ -17,24 +17,24 @@ export function parseSignCommand(value) {
     try {
       parsed = JSON.parse(trimmed);
     } catch {
-      throw new Error('CONVERTER_SIGN_COMMAND ist kein gültiges JSON-Objekt.');
+      throw new Error('CONVERTER_SIGN_COMMAND is not a valid JSON object.');
     }
     const argsValid =
       Array.isArray(parsed.args) && parsed.args.every((arg) => typeof arg === 'string');
     if (typeof parsed.cmd !== 'string' || parsed.cmd.trim() === '' || !argsValid) {
       throw new Error(
-        'CONVERTER_SIGN_COMMAND braucht als JSON-Objekt die Felder cmd (Text) und args (Textliste).',
+        'CONVERTER_SIGN_COMMAND JSON object needs the fields cmd (string) and args (list of strings).',
       );
     }
     if (!parsed.args.includes('%1')) {
-      throw new Error('CONVERTER_SIGN_COMMAND braucht den Platzhalter %1 in args.');
+      throw new Error('CONVERTER_SIGN_COMMAND needs the placeholder %1 in args.');
     }
     return { cmd: parsed.cmd.trim(), args: parsed.args };
   }
   const [cmd, ...args] = trimmed.split(' ').filter(Boolean);
   if (!cmd || !args.includes('%1')) {
     throw new Error(
-      'CONVERTER_SIGN_COMMAND braucht einen Befehl und den Platzhalter %1 (z. B. "signtool sign ... %1"). Pfade mit Leerzeichen als JSON-Objekt angeben.',
+      'CONVERTER_SIGN_COMMAND needs a command and the placeholder %1 (e.g. "signtool sign ... %1"). Use a JSON object for paths with spaces.',
     );
   }
   return { cmd, args };
@@ -50,7 +50,7 @@ export function resolveSigningConfig(env = process.env) {
   const missing = AZURE_SIGNING_VARS.filter((name) => !env[name]?.trim());
   if (missing.length > 0) {
     throw new Error(
-      `Azure Artifact Signing ist unvollständig eingerichtet; es fehlen: ${missing.join(', ')}.`,
+      `Azure Artifact Signing is incomplete; missing: ${missing.join(', ')}.`,
     );
   }
   const { productName } = readProjectConfig();
@@ -75,7 +75,7 @@ export function resolveSigningConfig(env = process.env) {
 
 export function getAuthenticodeSignature(filePath) {
   if (process.platform !== 'win32') {
-    throw new Error('Die Signaturprüfung mit PowerShell ist nur unter Windows verfügbar.');
+    throw new Error('Signature verification with PowerShell is only available on Windows.');
   }
   const escaped = filePath.replace(/'/g, "''");
   const script = [
@@ -92,17 +92,17 @@ export function getAuthenticodeSignature(filePath) {
     { encoding: 'utf8', windowsHide: true },
   );
   if (result.error) {
-    throw new Error(`Signaturprüfung konnte nicht gestartet werden: ${result.error.message}`);
+    throw new Error(`Signature check could not be started: ${result.error.message}`);
   }
   if (result.status !== 0) {
     const detail = (result.stderr || result.stdout || '').trim();
-    throw new Error(`Signaturprüfung fehlgeschlagen${detail ? `: ${detail}` : ''}`);
+    throw new Error(`Signature check failed${detail ? `: ${detail}` : ''}`);
   }
   let parsed;
   try {
     parsed = JSON.parse((result.stdout || '').replace(/^\uFEFF/, '').trim());
   } catch {
-    throw new Error('Signaturprüfung lieferte keine gültige Antwort von PowerShell.');
+    throw new Error('Signature check returned no valid response from PowerShell.');
   }
   return {
     status: String(parsed.Status || ''),
@@ -122,7 +122,7 @@ function assertUnsignedAllowed(label, env) {
     env.CONVERTER_REQUIRE_SIGNING === '1'
       ? 'CONVERTER_REQUIRE_SIGNING=1'
       : 'CONVERTER_SIGNER_NAME';
-  throw new Error(`${label} ist nicht signiert; eine Signatur ist erforderlich (${reason}).`);
+  throw new Error(`${label} is not signed; a signature is required (${reason}).`);
 }
 
 function assertExpectedSigner(signature, label, env) {
@@ -130,7 +130,7 @@ function assertExpectedSigner(signature, label, env) {
   if (!expected) return;
   if (!signature.signer.toLowerCase().includes(expected.toLowerCase())) {
     throw new Error(
-      `${label}: falscher Herausgeber (${signature.signer || 'unbekannt'}), erwartet wird „${expected}“.`,
+      `${label}: wrong publisher (${signature.signer || 'unknown'}), expected "${expected}".`,
     );
   }
 }
@@ -144,7 +144,7 @@ export function checkSignature(filePath, label, env = process.env) {
   }
   if (signature.status !== 'Valid') {
     const detail = signature.statusMessage ? ` (${signature.statusMessage})` : '';
-    throw new Error(`${label} hat keine gültige Signatur: Status ${signature.status}${detail}.`);
+    throw new Error(`${label} has no valid signature: status ${signature.status}${detail}.`);
   }
   assertExpectedSigner(signature, label, env);
   return signature;
@@ -152,6 +152,6 @@ export function checkSignature(filePath, label, env = process.env) {
 
 export function requireValidSignature(filePath, label, env = process.env) {
   const signature = checkSignature(filePath, label, env);
-  if (!signature) throw new Error(`${label} ist nicht signiert.`);
+  if (!signature) throw new Error(`${label} is not signed.`);
   return signature;
 }
